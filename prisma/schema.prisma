@@ -10,6 +10,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+
 model User {
   id           String    @id @default(cuid())
   email        String    @unique
@@ -20,11 +21,23 @@ model User {
 
   otpTokens    OtpToken[]
   loginAttempts LoginAttempt[]
+  tossHistory  TossHistory[]
+}
+
+model PendingUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  otpTokens    OtpToken[]
 }
 
 model OtpToken {
   id                    String    @id @default(cuid())
-  userId                String
+  userId                String?
+  pendingUserId         String?
   purpose               OtpPurpose
   otpHash               String
   expiresAt             DateTime
@@ -34,9 +47,11 @@ model OtpToken {
   resendCount           Int       @default(0)
   createdAt             DateTime  @default(now())
 
-  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                  User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pendingUser           PendingUser? @relation(fields: [pendingUserId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose])
+  @@index([pendingUserId, purpose])
   @@index([expiresAt])
 }
 
@@ -59,4 +74,17 @@ model LoginAttempt {
   @@index([email])
   @@index([ip])
   @@index([lockedUntil])
+}
+
+model TossHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  result    String
+  winner    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
 }

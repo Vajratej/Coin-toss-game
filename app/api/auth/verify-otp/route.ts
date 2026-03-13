@@ -12,27 +12,41 @@ const verifyOtpSchema = z.object({
   rememberMe: z.boolean().optional().default(false),
 })
 
+
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
     const validated = verifyOtpSchema.parse(body)
 
-    // Find user
-    const user = await prisma.user.findUnique({
+    let user = await prisma.user.findUnique({
       where: { email: validated.email },
     })
 
+    let pendingUser = null
+
     if (!user) {
-      return NextResponse.json(
-        { error: 'User not found' },
-        { status: 404 }
-      )
+      // If no user, check pending users
+      pendingUser = await prisma.pendingUser.findUnique({
+        where: { email: validated.email },
+      })
+
+      if (!pendingUser) {
+        return NextResponse.json(
+          { error: 'User not found' },
+          { status: 404 }
+        )
+      }
     }
 
     // Find active OTP token
+    // We check both userId and pendingUserId depending on who we found
     const otpToken = await prisma.otpToken.findFirst({
       where: {
-        userId: user.id,
+        OR: [
+          { userId: user?.id },
+          { pendingUserId: pendingUser?.id }
+        ],
         purpose: validated.purpose as OtpPurpose,
         expiresAt: { gt: new Date() },
       },
@@ -89,14 +103,30 @@ export async function POST(request: NextRequest) {
 
     // Handle based on purpose
     if (validated.purpose === 'VERIFY_EMAIL') {
-      // Mark user as verified
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { isVerified: true },
-      })
+      if (pendingUser) {
+        // PERMANENTLY CREATE USER from PendingUser
+        user = await prisma.user.create({
+          data: {
+            email: pendingUser.email,
+            passwordHash: pendingUser.passwordHash,
+            isVerified: true,
+          }
+        })
+
+        // Delete pending user
+        await prisma.pendingUser.delete({ where: { id: pendingUser.id } })
+      } else if (user) {
+        // Existing user just verifying email (rare but possible if re-verifying)
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { isVerified: true },
+        })
+      }
+
+      if (!user) throw new Error("Failed to create or find user")
 
       // Create session
-      const response = createAuthResponse(
+      const response = await createAuthResponse(
         {
           userId: user.id,
           email: user.email,
@@ -107,6 +137,12 @@ export async function POST(request: NextRequest) {
 
       return response
     } else if (validated.purpose === 'RESET_PASSWORD') {
+      if (!user) {
+        return NextResponse.json(
+          { error: 'Cannot reset password for pending user' },
+          { status: 400 }
+        )
+      }
       // For password reset, just return success - password will be set in reset-password endpoint
       return NextResponse.json(
         {
@@ -137,3 +173,4 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+

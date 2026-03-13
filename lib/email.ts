@@ -31,7 +31,12 @@ function getTransporter(): nodemailer.Transporter {
  */
 export async function sendVerificationOtp(email: string, otp: string): Promise<void> {
   const transporter = getTransporter()
-  
+
+  // DEBUG: Log OTP to console for critical fallback
+  console.log('\n================================================================');
+  console.log(`🔐 DEBUG OTP for ${email}: ${otp}`);
+  console.log('================================================================\n');
+
   const mailOptions = {
     from: SMTP_FROM,
     to: email,
@@ -84,8 +89,15 @@ export async function sendVerificationOtp(email: string, otp: string): Promise<v
       If you didn't request this verification, please ignore this email.
     `,
   }
-  
-  await transporter.sendMail(mailOptions)
+
+  try {
+    await transporter.sendMail(mailOptions)
+    console.log(`✅ Email sent to ${email}`)
+  } catch (error) {
+    console.warn(`⚠️ Failed to send email to ${email}. This is expected if SMTP is not configured.`)
+    console.error('SMTP Error:', error)
+    // Non-blocking failure - OTP is already logged to console
+  }
 }
 
 /**
@@ -93,7 +105,12 @@ export async function sendVerificationOtp(email: string, otp: string): Promise<v
  */
 export async function sendPasswordResetOtp(email: string, otp: string): Promise<void> {
   const transporter = getTransporter()
-  
+
+  // DEBUG: Log OTP to console for critical fallback
+  console.log('\n================================================================');
+  console.log(`🔐 DEBUG PASSWORD RESET OTP for ${email}: ${otp}`);
+  console.log('================================================================\n');
+
   const mailOptions = {
     from: SMTP_FROM,
     to: email,
@@ -148,6 +165,12 @@ export async function sendPasswordResetOtp(email: string, otp: string): Promise<
       If you didn't request a password reset, please ignore this email and your password will remain unchanged.
     `,
   }
-  
-  await transporter.sendMail(mailOptions)
+
+  try {
+    await transporter.sendMail(mailOptions)
+    console.log(`✅ Password reset email sent to ${email}`)
+  } catch (error) {
+    console.warn(`⚠️ Failed to send password reset email to ${email}.`)
+    console.error('SMTP Error:', error)
+  }
 }

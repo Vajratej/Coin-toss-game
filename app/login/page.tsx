@@ -51,7 +51,9 @@ export default function LoginPage() {
         showToast('Please verify your email. OTP sent!', 'info')
         router.push(`/verify-otp?email=${encodeURIComponent(formData.email)}&purpose=VERIFY_EMAIL&rememberMe=${formData.rememberMe}`)
       } else {
+        console.log('Login successful, refreshing and redirecting...')
         showToast('Login successful!', 'success')
+        router.refresh()
         router.push('/game')
       }
     } catch (error) {
@@ -126,7 +128,7 @@ export default function LoginPage() {
             Forgot password?
           </Link>
           <p className="text-sm text-gray-600">
-            Don't have an account?{' '}
+            Don&apos;t have an account?{' '}
             <Link href="/signup" className="text-primary-600 hover:text-primary-700 font-medium">
               Sign up
             </Link>

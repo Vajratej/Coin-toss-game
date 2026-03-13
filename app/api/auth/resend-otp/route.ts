@@ -16,21 +16,32 @@ export async function POST(request: NextRequest) {
     const validated = resendOtpSchema.parse(body)
 
     // Find user
-    const user = await prisma.user.findUnique({
+    let user = await prisma.user.findUnique({
       where: { email: validated.email },
     })
 
+    let pendingUser = null
+
     if (!user) {
-      return NextResponse.json(
-        { error: 'User not found' },
-        { status: 404 }
-      )
+      pendingUser = await prisma.pendingUser.findUnique({
+        where: { email: validated.email },
+      })
+
+      if (!pendingUser) {
+        return NextResponse.json(
+          { error: 'User not found' },
+          { status: 404 }
+        )
+      }
     }
 
     // Find most recent OTP token
     const existingOtp = await prisma.otpToken.findFirst({
       where: {
-        userId: user.id,
+        OR: [
+          { userId: user?.id },
+          { pendingUserId: pendingUser?.id }
+        ],
         purpose: validated.purpose as OtpPurpose,
       },
       orderBy: { createdAt: 'desc' },
@@ -78,22 +89,38 @@ export async function POST(request: NextRequest) {
     const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000)
     const resetWindow = !existingOtp || existingOtp.resendCountWindowStart < oneHourAgo
 
+    const otpData: any = {
+      purpose: validated.purpose as OtpPurpose,
+      otpHash,
+      expiresAt,
+      resendCountWindowStart: resetWindow ? now : existingOtp?.resendCountWindowStart || now,
+      resendCount: resetWindow ? 1 : (existingOtp?.resendCount || 0) + 1,
+    }
+
+    if (user) {
+      otpData.userId = user.id
+    } else if (pendingUser) {
+      otpData.pendingUserId = pendingUser.id
+    }
+
     await prisma.otpToken.create({
-      data: {
-        userId: user.id,
-        purpose: validated.purpose as OtpPurpose,
-        otpHash,
-        expiresAt,
-        resendCountWindowStart: resetWindow ? now : existingOtp.resendCountWindowStart,
-        resendCount: resetWindow ? 1 : (existingOtp?.resendCount || 0) + 1,
-      },
+      data: otpData,
     })
 
     // Send OTP email
+    const emailTarget = user?.email || pendingUser?.email
+    if (!emailTarget) throw new Error("No email target found") // Should not happen
+
     if (validated.purpose === 'VERIFY_EMAIL') {
-      await sendVerificationOtp(user.email, otp)
+      await sendVerificationOtp(emailTarget, otp)
     } else {
-      await sendPasswordResetOtp(user.email, otp)
+      if (pendingUser) {
+        return NextResponse.json(
+          { error: 'Cannot reset password for pending user' },
+          { status: 400 }
+        )
+      }
+      await sendPasswordResetOtp(emailTarget, otp)
     }
 
     return NextResponse.json(

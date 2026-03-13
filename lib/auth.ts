@@ -1,108 +1,72 @@
-import jwt from 'jsonwebtoken'
-import { cookies } from 'next/headers'
-import { NextResponse } from 'next/server'
+import { SignJWT, jwtVerify } from 'jose';
+import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production'
-const SESSION_COOKIE_NAME = 'session_token'
+const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+const secret = new TextEncoder().encode(JWT_SECRET);
 
-// Session durations
-export const SESSION_DURATIONS = {
-  SHORT: 2 * 60 * 60, // 2 hours in seconds
-  LONG: 30 * 24 * 60 * 60, // 30 days in seconds
-} as const
-
-export interface JWTPayload {
-  userId: string
-  email: string
-  isVerified: boolean
+export interface TokenPayload {
+  userId: string;
+  email: string;
+  isVerified: boolean;
+  iat?: number;
+  exp?: number;
 }
 
 /**
- * Create a JWT token
+ * Generate a JWT token
  */
-export function createToken(payload: JWTPayload, rememberMe: boolean = false): string {
-  const expiresIn = rememberMe ? SESSION_DURATIONS.LONG : SESSION_DURATIONS.SHORT
-  return jwt.sign(payload, JWT_SECRET, { expiresIn })
+export async function signToken(payload: TokenPayload, expiresIn: string | number = '2h'): Promise<string> {
+  return new SignJWT({ ...payload })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime(expiresIn)
+    .sign(secret);
 }
 
 /**
  * Verify a JWT token
  */
-export function verifyToken(token: string): JWTPayload | null {
+export async function verifyToken(token: string): Promise<TokenPayload | null> {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as JWTPayload
-    return decoded
+    const { payload } = await jwtVerify(token, secret);
+    return payload as unknown as TokenPayload;
   } catch (error) {
-    return null
+    return null;
   }
 }
 
 /**
- * Set session cookie
+ * Create a response with a session cookie
  */
-export function setSessionCookie(token: string, rememberMe: boolean = false) {
-  const cookieStore = cookies()
-  const maxAge = rememberMe ? SESSION_DURATIONS.LONG : SESSION_DURATIONS.SHORT
+export async function createAuthResponse(
+  payload: TokenPayload,
+  rememberMe: boolean = false
+): Promise<NextResponse> {
+  const expiresIn = rememberMe ? '30d' : '2h';
+  const token = await signToken(payload, expiresIn);
   
-  cookieStore.set(SESSION_COOKIE_NAME, token, {
+  const response = NextResponse.json({
+    success: true,
+    user: {
+      id: payload.userId,
+      email: payload.email,
+    },
+  });
+
+  const cookieExpiry = rememberMe 
+    ? 30 * 24 * 60 * 60 * 1000 // 30 days
+    : 2 * 60 * 60 * 1000;      // 2 hours
+
+  response.cookies.set({
+    name: 'session_token',
+    value: token,
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge,
     path: '/',
-  })
-}
+    maxAge: cookieExpiry / 1000,
+  });
 
-/**
- * Get session token from cookie
- */
-export function getSessionToken(): string | null {
-  const cookieStore = cookies()
-  return cookieStore.get(SESSION_COOKIE_NAME)?.value || null
-}
-
-/**
- * Clear session cookie
- */
-export function clearSessionCookie() {
-  const cookieStore = cookies()
-  cookieStore.delete(SESSION_COOKIE_NAME)
-}
-
-/**
- * Get current user from session
- */
-export async function getCurrentUser(): Promise<JWTPayload | null> {
-  const token = getSessionToken()
-  if (!token) {
-    return null
-  }
-  
-  return verifyToken(token)
-}
-
-/**
- * Create authenticated response
- */
-export function createAuthResponse(
-  payload: JWTPayload,
-  rememberMe: boolean = false,
-  redirectTo: string = '/game'
-): NextResponse {
-  const token = createToken(payload, rememberMe)
-  const response = NextResponse.json(
-    { success: true, user: { id: payload.userId, email: payload.email } },
-    { status: 200 }
-  )
-  
-  const maxAge = rememberMe ? SESSION_DURATIONS.LONG : SESSION_DURATIONS.SHORT
-  response.cookies.set(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge,
-    path: '/',
-  })
-  
-  return response
+  return response;
 }

@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     // Check rate limit
     const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || undefined
     const rateLimitCheck = await checkLoginRateLimit(validated.email, ip)
-    
+
     if (!rateLimitCheck.allowed) {
       return NextResponse.json(
         { error: rateLimitCheck.message || 'Too many login attempts' },
@@ -98,7 +98,8 @@ export async function POST(request: NextRequest) {
     }
 
     // User is verified, create session
-    const response = createAuthResponse(
+    // User is verified, create session
+    const response = await createAuthResponse(
       {
         userId: user.id,
         email: user.email,

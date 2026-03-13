@@ -14,33 +14,36 @@ interface TossHistoryProps {
 export function TossHistory({ history }: TossHistoryProps) {
   if (history.length === 0) {
     return (
-      <div className="text-center text-gray-500 py-8">
-        <p>No tosses yet. Start tossing!</p>
+      <div className="text-center text-white/40 py-8 italic border border-dashed border-white/10 rounded-xl">
+        <p>No tosses yet. Flip the coin!</p>
       </div>
     )
   }
 
   return (
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold mb-4">Recent Tosses</h3>
-      <div className="space-y-2 max-h-64 overflow-y-auto">
+    <div className="space-y-4">
+      <div className="space-y-2 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
         {history.map((toss) => (
           <div
             key={toss.id}
-            className="bg-white rounded-lg p-3 shadow-sm border border-gray-200"
+            className="group bg-white/5 hover:bg-white/10 transition-colors rounded-lg p-3 border border-white/5 flex items-center justify-between"
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="font-medium">Side {toss.result}</span>
-                <span className="text-gray-500 ml-2">→</span>
-                <span className="text-primary-600 font-semibold ml-2">
-                  {toss.winner}
+            <div className="flex items-center gap-3">
+              <div className={`
+                w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shadow-inner
+                ${toss.result === 'A' ? 'bg-gradient-to-br from-orange-400 to-red-500 text-white' : 'bg-gradient-to-br from-blue-400 to-teal-500 text-white'}
+              `}>
+                {toss.result}
+              </div>
+              <div className="flex flex-col">
+                <span className="font-medium text-white/90 text-sm">
+                  Winner: <span className="text-yellow-300">{toss.winner}</span>
                 </span>
               </div>
-              <span className="text-xs text-gray-400">
-                {new Date(toss.timestamp).toLocaleTimeString()}
-              </span>
             </div>
+            <span className="text-xs text-white/40 font-mono">
+              {new Date(toss.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+            </span>
           </div>
         ))}
       </div>

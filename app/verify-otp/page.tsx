@@ -10,7 +10,7 @@ export default function VerifyOtpPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { showToast, ToastComponent } = useToast()
-  
+
   const email = searchParams.get('email') || ''
   const purpose = searchParams.get('purpose') || 'VERIFY_EMAIL'
   const rememberMe = searchParams.get('rememberMe') === 'true'
@@ -159,8 +159,8 @@ export default function VerifyOtpPage() {
               {cooldown > 0
                 ? `Resend OTP in ${cooldown}s`
                 : isResending
-                ? 'Sending...'
-                : 'Resend OTP'}
+                  ? 'Sending...'
+                  : 'Resend OTP'}
             </button>
           </div>
         </div>

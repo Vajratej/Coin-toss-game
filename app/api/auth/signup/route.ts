@@ -32,15 +32,26 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Check if pending user exists
+    const existingPendingUser = await prisma.pendingUser.findUnique({
+      where: { email: validated.email },
+    })
+
+    if (existingPendingUser) {
+      // Delete existing pending user to restart flow
+      await prisma.pendingUser.delete({
+        where: { id: existingPendingUser.id }
+      })
+    }
+
     // Hash password
     const passwordHash = await bcrypt.hash(validated.password, 10)
 
-    // Create user
-    const user = await prisma.user.create({
+    // Create pending user
+    const pendingUser = await prisma.pendingUser.create({
       data: {
         email: validated.email,
         passwordHash,
-        isVerified: false,
       },
     })
 
@@ -51,7 +62,7 @@ export async function POST(request: NextRequest) {
 
     await prisma.otpToken.create({
       data: {
-        userId: user.id,
+        pendingUserId: pendingUser.id,
         purpose: OtpPurpose.VERIFY_EMAIL,
         otpHash,
         expiresAt,
@@ -59,13 +70,13 @@ export async function POST(request: NextRequest) {
     })
 
     // Send OTP email
-    await sendVerificationOtp(user.email, otp)
+    await sendVerificationOtp(pendingUser.email, otp)
 
     return NextResponse.json(
       {
         success: true,
         message: 'Account created. Please check your email for verification OTP.',
-        userId: user.id,
+        userId: pendingUser.id, // Return pending ID so frontend can use it if needed (though usually relies on email)
       },
       { status: 201 }
     )

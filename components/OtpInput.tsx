@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, useRef, KeyboardEvent, ChangeEvent } from 'react'
-import { Input } from './ui/Input'
+import { useState, useRef, KeyboardEvent } from 'react'
 
 interface OtpInputProps {
   length?: number
@@ -63,7 +62,7 @@ export function OtpInput({ length = 6, onComplete, error }: OtpInputProps) {
         {otp.map((digit, index) => (
           <input
             key={index}
-            ref={(el) => (inputRefs.current[index] = el)}
+            ref={(el) => { inputRefs.current[index] = el }}
             type="text"
             inputMode="numeric"
             maxLength={1}
@@ -71,11 +70,10 @@ export function OtpInput({ length = 6, onComplete, error }: OtpInputProps) {
             onChange={(e) => handleChange(index, e.target.value)}
             onKeyDown={(e) => handleKeyDown(index, e)}
             onPaste={handlePaste}
-            className={`w-12 h-12 text-center text-2xl font-bold border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all ${
-              error
+            className={`w-12 h-12 text-center text-2xl font-bold border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all ${error
                 ? 'border-red-500 focus:ring-red-500'
                 : 'border-gray-300 focus:border-primary-500'
-            }`}
+              }`}
             aria-label={`OTP digit ${index + 1}`}
           />
         ))}
